@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "121554463628",
+    "project_id": "mynetra-40add",
+    "storage_bucket": "mynetra-40add.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:121554463628:android:9741a6601fb515564b84a9",
+        "android_client_info": {
+          "package_name": "com.visionx"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "121554463628-5fj720i9rosgk4g1mo3hg9tvoctfr2np.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.visionx",
+            "certificate_hash": "bcf62df8fa38c562eb361ffc26b4b283dfa6aac8"
+          }
+        },
+        {
+          "client_id": "121554463628-5lutb7d0o3sb417c78g9va187sn6qtt5.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyABepqeLklpBIC3CdGvgW4yByiVYeY37d4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "121554463628-5lutb7d0o3sb417c78g9va187sn6qtt5.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "121554463628-9ftabf27mlkdd8ns0dplbrq9uu6ak7lc.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "org.reactjs.native.example.VisionX"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
