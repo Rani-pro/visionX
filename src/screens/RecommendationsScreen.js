@@ -7,150 +7,198 @@ import {
   TouchableOpacity,
   Image,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
+import { glassFrames } from '../assets/glasses/index';
 
 const RecommendationsScreen = ({ route, navigation }) => {
-  const { profile } = route?.params || {};
+  const profile = route?.params?.profile || null;
   const [loading, setLoading] = useState(true);
-  const [products, setProducts] = useState([]);
-  const [filters, setFilters] = useState({
-    priceRange: 'all',
-    brand: 'all',
-  });
+  const [recommendations, setRecommendations] = useState([]);
 
   useEffect(() => {
-    fetchRecommendations();
-  }, []);
+    if (!profile) {
+      Alert.alert(
+        'Profile Not Found',
+        'Please complete the face analysis first.',
+        [
+          {
+            text: 'Go Back',
+            onPress: () => navigation.goBack(),
+          },
+        ]
+      );
+      return;
+    }
+    loadRecommendations();
+  }, [profile, navigation]);
 
-  const fetchRecommendations = () => {
-    // Mock product recommendations
+  const loadRecommendations = () => {
     setTimeout(() => {
-      const mockProducts = [
+      const mockRecommendations = [
         {
           id: 1,
           name: 'Classic Aviator',
           brand: 'Ray-Ban',
-          price: 150,
-          image: 'https://via.placeholder.com/200x150/6C63FF/FFFFFF?text=Aviator',
-          match: 95,
-          features: ['Polarized', 'UV Protection'],
+          price: '$159.99',
+          rating: 4.8,
+          image: glassFrames.aviator,
+          matchScore: 95,
         },
         {
           id: 2,
           name: 'Modern Wayfarer',
-          brand: 'Ray-Ban',
-          price: 180,
-          image: 'https://via.placeholder.com/200x150/48BB78/FFFFFF?text=Wayfarer',
-          match: 92,
-          features: ['Blue Light', 'Lightweight'],
+          brand: 'Oakley',
+          price: '$189.99',
+          rating: 4.7,
+          image: glassFrames.wayfarer,
+          matchScore: 92,
         },
         {
           id: 3,
-          name: 'Sport Pro',
-          brand: 'Oakley',
-          price: 200,
-          image: 'https://via.placeholder.com/200x150/F6AD55/FFFFFF?text=Sport',
-          match: 88,
-          features: ['Polarized', 'Impact Resistant'],
+          name: 'Round Vintage',
+          brand: 'Persol',
+          price: '$199.99',
+          rating: 4.9,
+          image: glassFrames.round,
+          matchScore: 88,
         },
         {
           id: 4,
-          name: 'Elegant Cat-Eye',
-          brand: 'Magrabi',
-          price: 120,
-          image: 'https://via.placeholder.com/200x150/FC8181/FFFFFF?text=Cat-Eye',
-          match: 90,
-          features: ['Fashion', 'Lightweight'],
+          name: 'Clubmaster Style',
+          brand: 'Ray-Ban',
+          price: '$169.99',
+          rating: 4.6,
+          image: glassFrames.clubmaster,
+          matchScore: 85,
         },
         {
           id: 5,
-          name: 'Classic Round',
-          brand: 'Magrabi',
-          price: 100,
-          image: 'https://via.placeholder.com/200x150/4299E1/FFFFFF?text=Round',
-          match: 85,
-          features: ['Vintage Style', 'Durable'],
-        },
-        {
-          id: 6,
-          name: 'Rectangle Pro',
-          brand: 'Oakley',
-          price: 160,
-          image: 'https://via.placeholder.com/200x150/9F7AEA/FFFFFF?text=Rectangle',
-          match: 87,
-          features: ['Blue Light', 'Anti-Glare'],
+          name: 'Cat Eye Elegance',
+          brand: 'Gucci',
+          price: '$249.99',
+          rating: 4.8,
+          image: glassFrames.catEye,
+          matchScore: 82,
         },
       ];
-      setProducts(mockProducts);
+      
+      setRecommendations(mockRecommendations);
       setLoading(false);
     }, 1500);
   };
 
-  const handleProductPress = (product) => {
-    // Use profile from params or create a default one
-    const userProfile = profile || {
-      selfie: 'https://via.placeholder.com/400x400/6C63FF/FFFFFF?text=User',
-      faceShape: 'oval',
-      skinTone: 'medium',
-    };
-    navigation.navigate('ARTryOn', { product, profile: userProfile });
+  const handleAddToCart = (item) => {
+    Alert.alert(
+      'Add to Cart',
+      `Add ${item.name} to your cart?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Add',
+          onPress: () => {
+            Alert.alert('Success', 'Item added to cart!');
+          },
+        },
+      ]
+    );
   };
+
+  const handleTryOn = (item) => {
+    navigation.navigate('ARTryOn', { product: item, profile });
+  };
+
+  if (!profile) {
+    return (
+      <View style={styles.errorContainer}>
+        <Text style={styles.errorText}>❌ Profile data not found</Text>
+        <Text style={styles.errorSubtext}>Please complete the face analysis first</Text>
+        <TouchableOpacity
+          style={styles.errorBackButton}
+          onPress={() => navigation.goBack()}
+        >
+          <Text style={styles.errorBackButtonText}>Go Back</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
 
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color="#6C63FF" />
-        <Text style={styles.loadingText}>Finding perfect matches...</Text>
+        <Text style={styles.loadingText}>Finding Perfect Matches...</Text>
+        <Text style={styles.loadingSubtext}>
+          Analyzing your profile for personalized recommendations
+        </Text>
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>Recommended For You</Text>
-        <Text style={styles.subtitle}>{products.length} personalized matches</Text>
+        <Text style={styles.title}>👓 Recommended For You</Text>
+        <Text style={styles.subtitle}>
+          Based on your face shape and style preferences
+        </Text>
       </View>
 
-      <ScrollView style={styles.content}>
-        {products.map((product) => (
-          <TouchableOpacity
-            key={product.id}
-            style={styles.productCard}
-            onPress={() => handleProductPress(product)}
-          >
-            <Image source={{ uri: product.image }} style={styles.productImage} />
-            <View style={styles.productInfo}>
-              <View style={styles.productHeader}>
-                <Text style={styles.productName}>{product.name}</Text>
-                <View style={styles.matchBadge}>
-                  <Text style={styles.matchText}>{product.match}% Match</Text>
-                </View>
-              </View>
-              <Text style={styles.productBrand}>{product.brand}</Text>
-              <Text style={styles.productPrice}>${product.price}</Text>
-              <View style={styles.featuresContainer}>
-                {product.features.map((feature, index) => (
-                  <View key={index} style={styles.featureTag}>
-                    <Text style={styles.featureText}>{feature}</Text>
-                  </View>
-                ))}
-              </View>
-              <TouchableOpacity style={styles.tryButton}>
-                <Text style={styles.tryButtonText}>Try with AR →</Text>
-              </TouchableOpacity>
+      <View style={styles.content}>
+        {recommendations.map((item) => (
+          <View key={item.id} style={styles.productCard}>
+            <View style={styles.matchBadge}>
+              <Text style={styles.matchText}>{item.matchScore}% Match</Text>
             </View>
-          </TouchableOpacity>
+            
+            <Image 
+              source={{ uri: item.image }} 
+              style={styles.productImage}
+              resizeMode="contain"
+            />
+            
+            <View style={styles.productInfo}>
+              <Text style={styles.productName}>{item.name}</Text>
+              <Text style={styles.productBrand}>{item.brand}</Text>
+              
+              <View style={styles.ratingRow}>
+                <Text style={styles.rating}>⭐ {item.rating}</Text>
+                <Text style={styles.price}>{item.price}</Text>
+              </View>
+              
+              <View style={styles.buttonRow}>
+                <TouchableOpacity
+                  style={styles.tryOnButton}
+                  onPress={() => handleTryOn(item)}
+                >
+                  <Text style={styles.tryOnButtonText}>Try On AR</Text>
+                </TouchableOpacity>
+                
+                <TouchableOpacity
+                  style={styles.addToCartButton}
+                  onPress={() => handleAddToCart(item)}
+                >
+                  <Text style={styles.addToCartButtonText}>Add to Cart</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
         ))}
-      </ScrollView>
+      </View>
+
+      <View style={styles.infoBox}>
+        <Text style={styles.infoText}>
+          💡 These recommendations are personalized based on your face analysis and style quiz results.
+        </Text>
+      </View>
 
       <TouchableOpacity
-        style={styles.chatButton}
-        onPress={() => navigation.navigate('Chatbot', { profile })}
+        style={styles.viewCartButton}
+        onPress={() => navigation.navigate('Cart')}
       >
-        <Text style={styles.chatButtonText}>💬 Ask AI Assistant</Text>
+        <Text style={styles.viewCartButtonText}>View Cart →</Text>
       </TouchableOpacity>
-    </View>
+    </ScrollView>
   );
 };
 
@@ -164,46 +212,68 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: '#F8F9FA',
+    padding: 20,
   },
   loadingText: {
-    fontSize: 16,
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#2D3748',
+    marginTop: 20,
+  },
+  loadingSubtext: {
+    fontSize: 14,
     color: '#718096',
-    marginTop: 16,
+    marginTop: 8,
+    textAlign: 'center',
   },
-  header: {
-    padding: 20,
-    backgroundColor: '#6C63FF',
-    position: 'relative',
-  },
-  backButton: {
-    position: 'absolute',
-    top: 20,
-    left: 20,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+  errorContainer: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    zIndex: 1,
+    backgroundColor: '#F8F9FA',
+    padding: 20,
   },
-  backButtonText: {
+  errorText: {
+    fontSize: 20,
+    fontWeight: '600',
+    color: '#E53E3E',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  errorSubtext: {
+    fontSize: 14,
+    color: '#718096',
+    marginBottom: 24,
+    textAlign: 'center',
+  },
+  errorBackButton: {
+    backgroundColor: '#6C63FF',
+    paddingHorizontal: 32,
+    paddingVertical: 12,
+    borderRadius: 8,
+  },
+  errorBackButtonText: {
     color: '#FFFFFF',
-    fontSize: 24,
-    fontWeight: 'bold',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  header: {
+    padding: 24,
+    backgroundColor: '#6C63FF',
+    alignItems: 'center',
   },
   title: {
-    fontSize: 24,
+    fontSize: 28,
     fontWeight: 'bold',
     color: '#FFFFFF',
-    marginBottom: 4,
+    marginBottom: 8,
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: 16,
     color: '#E8E6FF',
+    textAlign: 'center',
   },
   content: {
-    flex: 1,
     padding: 16,
   },
   productCard: {
@@ -216,6 +286,22 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
+    position: 'relative',
+  },
+  matchBadge: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    backgroundColor: '#48BB78',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+    zIndex: 1,
+  },
+  matchText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: 'bold',
   },
   productImage: {
     width: '100%',
@@ -225,77 +311,82 @@ const styles = StyleSheet.create({
   productInfo: {
     padding: 16,
   },
-  productHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
   productName: {
     fontSize: 18,
     fontWeight: '600',
     color: '#2D3748',
-    flex: 1,
-  },
-  matchBadge: {
-    backgroundColor: '#48BB78',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  matchText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '600',
+    marginBottom: 4,
   },
   productBrand: {
     fontSize: 14,
     color: '#718096',
-    marginBottom: 4,
+    marginBottom: 8,
   },
-  productPrice: {
-    fontSize: 20,
+  ratingRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  rating: {
+    fontSize: 14,
+    color: '#4A5568',
+  },
+  price: {
+    fontSize: 18,
     fontWeight: 'bold',
     color: '#6C63FF',
-    marginBottom: 12,
   },
-  featuresContainer: {
+  buttonRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: 8,
-    marginBottom: 12,
   },
-  featureTag: {
-    backgroundColor: '#E8E6FF',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  featureText: {
-    fontSize: 12,
-    color: '#6C63FF',
-  },
-  tryButton: {
+  tryOnButton: {
+    flex: 1,
     backgroundColor: '#6C63FF',
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
   },
-  tryButtonText: {
+  tryOnButtonText: {
     color: '#FFFFFF',
+    fontSize: 14,
     fontWeight: '600',
-    fontSize: 16,
   },
-  chatButton: {
+  addToCartButton: {
+    flex: 1,
     backgroundColor: '#48BB78',
-    padding: 16,
-    margin: 16,
+    padding: 12,
     borderRadius: 8,
     alignItems: 'center',
   },
-  chatButtonText: {
+  addToCartButtonText: {
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  infoBox: {
+    backgroundColor: '#E8E6FF',
+    padding: 16,
+    margin: 16,
+    borderRadius: 8,
+  },
+  infoText: {
+    fontSize: 14,
+    color: '#4A5568',
+    lineHeight: 20,
+  },
+  viewCartButton: {
+    backgroundColor: '#6C63FF',
+    padding: 18,
+    margin: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginBottom: 32,
+  },
+  viewCartButtonText: {
+    color: '#FFFFFF',
+    fontSize: 18,
     fontWeight: 'bold',
   },
 });

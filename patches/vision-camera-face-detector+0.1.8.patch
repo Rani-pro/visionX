@@ -1,0 +1,13 @@
+diff --git a/node_modules/vision-camera-face-detector/android/build.gradle b/node_modules/vision-camera-face-detector/android/build.gradle
+index 1234567..abcdefg 100644
+--- a/node_modules/vision-camera-face-detector/android/build.gradle
++++ b/node_modules/vision-camera-face-detector/android/build.gradle
+@@ -48,7 +48,7 @@ repositories {
+         url("$rootDir/../node_modules/react-native/android")
+     }
+     google()
+-    jcenter()
++    mavenCentral()
+ }
+ 
+ dependencies {

@@ -99,7 +99,14 @@ const OnboardingScreen = ({ navigation }) => {
 
         {selfie && (
           <View style={styles.preview}>
-            <Image source={{ uri: selfie }} style={styles.previewImage} />
+            <Image 
+              source={{ uri: selfie }} 
+              style={styles.previewImage}
+              onError={(error) => {
+                console.log('Onboarding selfie image error:', error.nativeEvent.error);
+                console.log('Failed URL:', selfie);
+              }}
+            />
             <Text style={styles.previewText}>✓ Selfie captured</Text>
           </View>
         )}

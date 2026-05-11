@@ -8,6 +8,8 @@ import {
   Image,
   Alert,
   ActivityIndicator,
+  Platform,
+  PermissionsAndroid,
 } from 'react-native';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 
@@ -17,19 +19,50 @@ const FaceAnalysisScreen = ({ route, navigation }) => {
   const [analyzing, setAnalyzing] = useState(false);
   const [result, setResult] = useState(null);
 
-  const handleImagePicker = () => {
+  const requestCameraPermission = async () => {
+    if (Platform.OS === 'android') {
+      try {
+        const granted = await PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.CAMERA,
+          {
+            title: 'Camera Permission',
+            message: 'This app needs camera access to take photos',
+            buttonNeutral: 'Ask Me Later',
+            buttonNegative: 'Cancel',
+            buttonPositive: 'OK',
+          },
+        );
+        return granted === PermissionsAndroid.RESULTS.GRANTED;
+      } catch (err) {
+        console.warn(err);
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const handleImagePicker = async () => {
     Alert.alert(
       'Select Image',
       'Choose an option',
       [
         {
           text: '📸 Take Photo',
-          onPress: () => {
+          onPress: async () => {
+            const hasPermission = await requestCameraPermission();
+            if (!hasPermission) {
+              Alert.alert(
+                'Permission Denied',
+                'Camera permission is required to take photos. Please enable it in Settings.'
+              );
+              return;
+            }
+
             launchCamera(
               { 
                 mediaType: 'photo', 
                 quality: 0.8,
-                cameraType: 'front', // Front camera for selfies
+                cameraType: 'front',
                 saveToPhotos: false,
                 includeBase64: false,
               }, 
@@ -43,7 +76,7 @@ const FaceAnalysisScreen = ({ route, navigation }) => {
                   );
                 } else if (response.assets && response.assets[0]) {
                   setImageUri(response.assets[0].uri);
-                  setResult(null); // Reset previous results
+                  setResult(null);
                 }
               }
             );
@@ -69,7 +102,7 @@ const FaceAnalysisScreen = ({ route, navigation }) => {
                   );
                 } else if (response.assets && response.assets[0]) {
                   setImageUri(response.assets[0].uri);
-                  setResult(null); // Reset previous results
+                  setResult(null);
                 }
               }
             );
@@ -87,7 +120,6 @@ const FaceAnalysisScreen = ({ route, navigation }) => {
     }
 
     setAnalyzing(true);
-    // Simulate AI analysis
     setTimeout(() => {
       const analysisResult = {
         faceShape: 'Oval',
@@ -114,7 +146,14 @@ const FaceAnalysisScreen = ({ route, navigation }) => {
       <View style={styles.content}>
         {imageUri ? (
           <View style={styles.imageContainer}>
-            <Image source={{ uri: imageUri }} style={styles.image} />
+            <Image 
+              source={{ uri: imageUri }} 
+              style={styles.image}
+              onError={(error) => {
+                console.log('Face analysis image error:', error.nativeEvent.error);
+                console.log('Failed URL:', imageUri);
+              }}
+            />
             <TouchableOpacity
               style={styles.changeButton}
               onPress={handleImagePicker}>
@@ -173,7 +212,6 @@ const FaceAnalysisScreen = ({ route, navigation }) => {
             <TouchableOpacity
               style={styles.nextButton}
               onPress={() => {
-                // Combine quiz data with face analysis results
                 const profile = {
                   ...quizData,
                   faceShape: result.faceShape,

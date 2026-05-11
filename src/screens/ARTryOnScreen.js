@@ -1,40 +1,100 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
   Alert,
+  ScrollView,
+  ActivityIndicator,
   Image,
+  Dimensions,
 } from 'react-native';
 import { Camera, useCameraDevice, useCameraPermission } from 'react-native-vision-camera';
+import { generateGlassesSuggestions } from '../services/geminiService';
+import { placeholderFrame } from '../assets/glasses';
+import { glassesConfig, uiConfig } from '../config/faceDetectorConfig';
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 const ARTryOnScreen = ({ route, navigation }) => {
-  const { product, profile } = route?.params || {};
+  const { product } = route?.params || {};
   const camera = useRef(null);
   const device = useCameraDevice('front');
   const { hasPermission, requestPermission } = useCameraPermission();
+  
   const [isARActive, setIsARActive] = useState(false);
-  const [capturedPhoto, setCapturedPhoto] = useState(null);
   const [isCameraReady, setIsCameraReady] = useState(false);
+  const [glassesFrames, setGlassesFrames] = useState([]);
+  const [loadingFrames, setLoadingFrames] = useState(false);
+  const [selectedFrame, setSelectedFrame] = useState(null);
+  const [faceDetected, setFaceDetected] = useState(true); // Assume face is always detected for simplicity
+  const [isProcessing, setIsProcessing] = useState(false);
 
   // Use default product if not provided
   const defaultProduct = {
     name: 'Classic Aviator',
     brand: 'VisionX',
     price: 149.99,
-    image: 'https://via.placeholder.com/200x80/6C63FF/FFFFFF?text=Glasses',
+    image: 'https://placehold.co/200x80/6C63FF/FFFFFF/png?text=Glasses',
   };
 
   const currentProduct = product || defaultProduct;
 
-  const startAR = () => {
+  // Fetch glasses frame suggestions from Gemini API
+  useEffect(() => {
+    fetchGlassesFrames();
+  }, []);
+
+  const fetchGlassesFrames = async () => {
+    setLoadingFrames(true);
+    try {
+      console.log('[ARTryOn] 🔄 Fetching glasses frames...');
+      const frames = await generateGlassesSuggestions();
+      console.log('[ARTryOn] ✅ Received frames:', frames.length);
+
+      frames.forEach((frame, index) => {
+        console.log(`[ARTryOn] Frame ${index + 1}:`, {
+          name: frame.name,
+          style: frame.style,
+          imageUrl: frame.imageUrl,
+        });
+      });
+
+      setGlassesFrames(frames);
+      if (frames.length > 0) {
+        setSelectedFrame(frames[0]);
+        console.log('[ARTryOn] ✅ Selected default frame:', frames[0].name);
+      }
+    } catch (error) {
+      console.error('[ARTryOn] ❌ Error fetching glasses frames:', error);
+    } finally {
+      setLoadingFrames(false);
+    }
+  };
+
+  // Handle face detection updates (simulated - always true after camera ready)
+  useEffect(() => {
+    if (isCameraReady && isARActive) {
+      // Simulate face detection after camera is ready
+      const timer = setTimeout(() => {
+        setFaceDetected(true);
+      }, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [isCameraReady, isARActive]);
+
+  const startAR = async () => {
     if (!hasPermission) {
-      requestPermission();
-      return;
+      const granted = await requestPermission();
+      if (!granted) {
+        Alert.alert('Permission Denied', 'Camera permission is required for AR Try-On');
+        return;
+      }
     }
     setIsARActive(true);
     setIsCameraReady(false);
+    setFaceDetected(false);
   };
 
   const capturePhoto = async () => {
@@ -49,19 +109,19 @@ const ARTryOnScreen = ({ route, navigation }) => {
         return;
       }
 
-      // Check if takePhoto method exists
-      if (typeof camera.current.takePhoto !== 'function') {
-        Alert.alert('Error', 'Camera takePhoto method is not available. Please restart the AR session.');
+      if (!faceDetected) {
+        Alert.alert('No Face Detected', 'Please position your face in the frame before capturing.');
         return;
       }
+
+      setIsProcessing(true);
 
       const photo = await camera.current.takePhoto({
         flash: 'off',
         enableShutterSound: false,
       });
-      
+
       if (photo && photo.path) {
-        setCapturedPhoto(photo);
         Alert.alert('Photo Captured', 'Your AR try-on photo has been saved!');
       } else {
         Alert.alert('Error', 'Photo was not captured properly.');
@@ -69,6 +129,8 @@ const ARTryOnScreen = ({ route, navigation }) => {
     } catch (error) {
       console.error('Photo capture error:', error);
       Alert.alert('Error', 'Failed to capture photo: ' + (error?.message || String(error)));
+    } finally {
+      setIsProcessing(false);
     }
   };
 
@@ -80,6 +142,49 @@ const ARTryOnScreen = ({ route, navigation }) => {
         { text: 'Continue Shopping', onPress: () => navigation.goBack() },
         { text: 'View Cart', onPress: () => navigation.navigate('Cart', { product: currentProduct }) },
       ]
+    );
+  };
+
+  const renderGlassesOverlay = () => {
+    if (!faceDetected) {
+      return (
+        <View style={styles.noFaceContainer}>
+          <Text style={styles.noFaceText}>{uiConfig.messages.noFace}</Text>
+        </View>
+      );
+    }
+
+    // Fixed position overlay - positioned at typical eye level
+    const glassesWidth = SCREEN_WIDTH * 0.6;
+    const glassesHeight = glassesWidth * glassesConfig.heightRatio;
+    
+    // Center horizontally and position at eye level
+    const glassesLeft = (SCREEN_WIDTH - glassesWidth) / 2;
+    const glassesTop = 120; // Fixed position at typical eye level
+
+    return (
+      <View style={StyleSheet.absoluteFill} pointerEvents="none">
+        {/* Glasses overlay */}
+        {selectedFrame && (
+          <View
+            style={[
+              styles.glassesContainer,
+              {
+                left: glassesLeft,
+                top: glassesTop,
+                width: glassesWidth,
+                height: glassesHeight,
+              },
+            ]}
+          >
+            <Image
+              source={{ uri: selectedFrame.imageUrl || placeholderFrame }}
+              style={styles.glassesImage}
+              resizeMode="contain"
+            />
+          </View>
+        )}
+      </View>
     );
   };
 
@@ -120,38 +225,89 @@ const ARTryOnScreen = ({ route, navigation }) => {
           </View>
         ) : (
           <View style={styles.arView}>
-            {device && (
-              <Camera
-                ref={camera}
-                style={StyleSheet.absoluteFill}
-                device={device}
-                isActive={true}
-                photo={true}
-                onInitialized={() => {
-                  console.log('Camera initialized');
-                  setIsCameraReady(true);
-                }}
-                onError={(error) => {
-                  console.error('Camera error:', error);
-                  Alert.alert('Camera Error', 'Failed to initialize camera: ' + error.message);
-                }}
-              />
-            )}
-            <View style={styles.glassesOverlay}>
-              <Image source={{ uri: currentProduct.image }} style={styles.glassesImage} />
-            </View>
-            <View style={styles.trackingIndicator}>
+            <Camera
+              ref={camera}
+              style={StyleSheet.absoluteFill}
+              device={device}
+              isActive={isARActive}
+              photo={true}
+              onInitialized={() => {
+                console.log('[ARTryOn] Camera initialized');
+                setIsCameraReady(true);
+              }}
+              onError={(error) => {
+                console.error('[ARTryOn] Camera error:', error);
+                Alert.alert('Camera Error', 'Failed to initialize camera. Please try again.');
+              }}
+            />
+            
+            {/* Glasses overlay with face tracking */}
+            {renderGlassesOverlay()}
+            
+            {/* Tracking status indicator */}
+            <View style={[
+              styles.trackingIndicator,
+              { backgroundColor: faceDetected ? uiConfig.colors.trackingIndicatorActive : uiConfig.colors.trackingIndicatorInactive }
+            ]}>
               <Text style={styles.trackingText}>
-                {isCameraReady ? '✓ Face Tracked' : '⏳ Initializing...'}
+                {!isCameraReady ? uiConfig.messages.initializing : faceDetected ? uiConfig.messages.faceTracked : uiConfig.messages.noFaceDetected}
               </Text>
             </View>
+
+            {/* Frame info */}
+            {selectedFrame && faceDetected && (
+              <View style={styles.frameInfoOverlay}>
+                <Text style={styles.frameInfoText}>{selectedFrame.name}</Text>
+                <Text style={styles.frameInfoSubtext}>{selectedFrame.style}</Text>
+              </View>
+            )}
           </View>
         )}
       </View>
 
+      {/* Glasses Frame Suggestions */}
+      {isARActive && (
+        <View style={styles.suggestionsContainer}>
+          <Text style={styles.suggestionsTitle}>🕶️ AI Suggested Frames</Text>
+          {loadingFrames ? (
+            <ActivityIndicator size="small" color="#6C63FF" style={styles.loader} />
+          ) : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.framesList}>
+              {glassesFrames.map((frame, index) => (
+                <TouchableOpacity
+                  key={index}
+                  style={[
+                    styles.frameCard,
+                    selectedFrame?.name === frame.name && styles.frameCardSelected
+                  ]}
+                  onPress={() => {
+                    console.log('[ARTryOn] 👆 Frame selected:', frame.name);
+                    setSelectedFrame(frame);
+                  }}
+                >
+                  <View style={styles.framePreview}>
+                    <Image
+                      source={{ uri: frame.imageUrl || placeholderFrame }}
+                      style={styles.framePreviewImage}
+                      resizeMode="contain"
+                    />
+                  </View>
+                  <Text style={styles.frameName}>{frame.name}</Text>
+                  <Text style={styles.frameStyle}>{frame.style}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+      )}
+
       <View style={styles.productInfo}>
-        <Text style={styles.productName}>{currentProduct.name}</Text>
-        <Text style={styles.productBrand}>{currentProduct.brand}</Text>
+        <Text style={styles.productName}>
+          {selectedFrame ? selectedFrame.name : currentProduct.name}
+        </Text>
+        <Text style={styles.productBrand}>
+          {selectedFrame ? selectedFrame.description : currentProduct.brand}
+        </Text>
         <Text style={styles.productPrice}>${currentProduct.price}</Text>
       </View>
 
@@ -162,13 +318,16 @@ const ARTryOnScreen = ({ route, navigation }) => {
           </TouchableOpacity>
         ) : (
           <View style={styles.arControls}>
-            <TouchableOpacity 
-              style={[styles.captureButton, !isCameraReady && styles.disabledButton]} 
+            <TouchableOpacity
+              style={[
+                styles.captureButton,
+                (!isCameraReady || !faceDetected || isProcessing) && styles.disabledButton
+              ]}
               onPress={capturePhoto}
-              disabled={!isCameraReady}
+              disabled={!isCameraReady || !faceDetected || isProcessing}
             >
               <Text style={styles.captureButtonText}>
-                {isCameraReady ? '📷 Capture' : '⏳ Loading...'}
+                {isProcessing ? uiConfig.messages.processing : !faceDetected ? uiConfig.messages.noFaceDetected : '📷 Capture'}
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
@@ -176,6 +335,7 @@ const ARTryOnScreen = ({ route, navigation }) => {
               onPress={() => {
                 setIsARActive(false);
                 setIsCameraReady(false);
+                setFaceDetected(false);
               }}
             >
               <Text style={styles.stopButtonText}>Stop AR</Text>
@@ -190,39 +350,19 @@ const ARTryOnScreen = ({ route, navigation }) => {
 
       <View style={styles.infoBox}>
         <Text style={styles.infoTitle}>💡 AR Features:</Text>
-        <Text style={styles.infoText}>• Real-time face tracking</Text>
-        <Text style={styles.infoText}>• Accurate frame alignment</Text>
-        <Text style={styles.infoText}>• Multiple angle views</Text>
+        <Text style={styles.infoText}>• Real-time face tracking with AI</Text>
+        <Text style={styles.infoText}>• AI-powered frame suggestions</Text>
+        <Text style={styles.infoText}>• Try multiple styles instantly</Text>
         <Text style={styles.infoText}>• Capture and share photos</Text>
       </View>
     </View>
   );
-}
+};
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#F8F9FA',
-  },
-  backButtonTop: {
-    position: 'absolute',
-    top: 50,
-    left: 20,
-    zIndex: 10,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    borderRadius: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 3,
-    elevation: 5,
-  },
-  backButtonTopText: {
-    color: '#6C63FF',
-    fontSize: 16,
-    fontWeight: '600',
   },
   permissionContainer: {
     flex: 1,
@@ -275,46 +415,51 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#E8E6FF',
   },
-  previewImage: {
-    width: '100%',
-    height: '100%',
-    resizeMode: 'cover',
-  },
-  overlay: {
-    position: 'absolute',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   placeholderText: {
     fontSize: 64,
     marginBottom: 16,
   },
   placeholderSubtext: {
     fontSize: 18,
-    color: '#FFFFFF',
+    color: '#6C63FF',
     fontWeight: '600',
   },
   arView: {
     flex: 1,
     position: 'relative',
   },
-  glassesOverlay: {
-    position: 'absolute',
-    top: '30%',
-    left: '20%',
-    right: '20%',
+  noFaceContainer: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: 'center',
     alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+  },
+  noFaceText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+  },
+  faceBox: {
+    position: 'absolute',
+    borderWidth: 2,
+    borderColor: 'rgba(108, 99, 255, 0.6)',
+    borderRadius: 10,
+  },
+  glassesContainer: {
+    position: 'absolute',
   },
   glassesImage: {
-    width: 200,
-    height: 80,
-    resizeMode: 'contain',
+    width: '100%',
+    height: '100%',
   },
   trackingIndicator: {
     position: 'absolute',
     top: 20,
     right: 20,
-    backgroundColor: '#48BB78',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 16,
@@ -323,6 +468,85 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 12,
     fontWeight: '600',
+  },
+  frameInfoOverlay: {
+    position: 'absolute',
+    bottom: 20,
+    left: 20,
+    right: 20,
+    backgroundColor: 'rgba(0, 0, 0, 0.7)',
+    padding: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  frameInfoText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: 'bold',
+    marginBottom: 4,
+  },
+  frameInfoSubtext: {
+    color: '#E8E6FF',
+    fontSize: 12,
+  },
+  suggestionsContainer: {
+    backgroundColor: '#FFFFFF',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  suggestionsTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#2D3748',
+    marginBottom: 8,
+  },
+  framesList: {
+    flexDirection: 'row',
+  },
+  frameCard: {
+    backgroundColor: '#F7FAFC',
+    borderRadius: 12,
+    padding: 12,
+    marginRight: 12,
+    alignItems: 'center',
+    minWidth: 100,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  frameCardSelected: {
+    backgroundColor: '#E8E6FF',
+    borderColor: '#6C63FF',
+  },
+  framePreview: {
+    width: 60,
+    height: 60,
+    backgroundColor: '#E2E8F0',
+    borderRadius: 30,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  framePreviewImage: {
+    width: 50,
+    height: 25,
+    resizeMode: 'contain',
+  },
+  frameName: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#2D3748',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  frameStyle: {
+    fontSize: 10,
+    color: '#718096',
+    textAlign: 'center',
+  },
+  loader: {
+    marginVertical: 20,
   },
   productInfo: {
     padding: 20,

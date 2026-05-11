@@ -9,6 +9,7 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
+import { glassFrames } from '../assets/glasses/index';
 
 const AIGenerationScreen = ({ route, navigation }) => {
   const profile = route?.params?.profile || null;
@@ -40,33 +41,42 @@ const AIGenerationScreen = ({ route, navigation }) => {
           id: 1,
           title: 'Formal Office Look',
           description: 'Professional style with classic frames',
-          image: 'https://via.placeholder.com/300x400/6C63FF/FFFFFF?text=Formal+Look',
+          image: glassFrames.aviator,
         },
         {
           id: 2,
           title: 'Beach Casual',
           description: 'Relaxed vibes with trendy sunglasses',
-          image: 'https://via.placeholder.com/300x400/48BB78/FFFFFF?text=Beach+Look',
+          image: glassFrames.wayfarer,
         },
         {
           id: 3,
           title: 'Evening Party',
           description: 'Elegant frames for special occasions',
-          image: 'https://via.placeholder.com/300x400/F6AD55/FFFFFF?text=Evening+Look',
+          image: glassFrames.round,
         },
         {
           id: 4,
           title: 'Casual Day Out',
           description: 'Comfortable everyday eyewear',
-          image: 'https://via.placeholder.com/300x400/FC8181/FFFFFF?text=Casual+Look',
+          image: glassFrames.clubmaster,
         },
         {
           id: 5,
           title: 'Sports & Active',
           description: 'Performance eyewear for activities',
-          image: 'https://via.placeholder.com/300x400/4299E1/FFFFFF?text=Sports+Look',
+          image: glassFrames.catEye,
         },
       ];
+      
+      // Log all image URLs for debugging
+      console.log('[AIGeneration] Generated looks with image URLs:');
+      mockLooks.forEach(look => {
+        console.log(`  - ${look.title}: ${look.image}`);
+        console.log(`    URL valid: ${!!look.image}`);
+        console.log(`    URL type: ${typeof look.image}`);
+      });
+      
       setLooks(mockLooks);
       setLoading(false);
     }, 2000);
@@ -109,7 +119,24 @@ const AIGenerationScreen = ({ route, navigation }) => {
       <View style={styles.content}>
         {looks.map((look) => (
           <View key={look.id} style={styles.lookCard}>
-            <Image source={{ uri: look.image }} style={styles.lookImage} />
+            <Image 
+              source={{ uri: look.image }} 
+              style={styles.lookImage}
+              resizeMode="contain"
+              onError={(error) => {
+                console.log('[AIGeneration] ❌ Image load error:', error.nativeEvent?.error);
+                console.log('[AIGeneration] Failed URL:', look.image);
+                console.log('[AIGeneration] Look title:', look.title);
+              }}
+              onLoad={() => {
+                console.log('[AIGeneration] ✅ Image loaded successfully:', look.title);
+                console.log('[AIGeneration] URL:', look.image);
+              }}
+              onLoadStart={() => {
+                console.log('[AIGeneration] 🔄 Loading image for:', look.title);
+                console.log('[AIGeneration] URL:', look.image);
+              }}
+            />
             <View style={styles.lookInfo}>
               <Text style={styles.lookTitle}>{look.title}</Text>
               <Text style={styles.lookDescription}>{look.description}</Text>

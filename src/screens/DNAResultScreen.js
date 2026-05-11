@@ -82,7 +82,14 @@ const DNAResultScreen = ({ route, navigation }) => {
 
       {profile.selfie && (
         <View style={styles.imageContainer}>
-          <Image source={{ uri: profile.selfie }} style={styles.selfieImage} />
+          <Image 
+            source={{ uri: profile.selfie }} 
+            style={styles.selfieImage}
+            onError={(error) => {
+              console.log('DNA result selfie image error:', error.nativeEvent.error);
+              console.log('Failed URL:', profile.selfie);
+            }}
+          />
         </View>
       )}
 

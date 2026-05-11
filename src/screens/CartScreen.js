@@ -54,7 +54,15 @@ const CartScreen = ({ route, navigation }) => {
       <ScrollView style={styles.content}>
         {cartItems.map((item) => (
           <View key={item.id} style={styles.cartItem}>
-            <Image source={{ uri: item.image }} style={styles.itemImage} />
+            <Image
+              source={{ uri: item.image }}
+              style={styles.itemImage}
+              onError={(error) => {
+                console.log('Cart item image error:', error.nativeEvent.error);
+                console.log('Failed URL:', item.image);
+              }}
+              defaultSource={{ uri: 'https://placehold.co/80x60/6C63FF/FFFFFF/png?text=Item' }}
+            />
             <View style={styles.itemInfo}>
               <Text style={styles.itemName}>{item.name}</Text>
               <Text style={styles.itemBrand}>{item.brand}</Text>
